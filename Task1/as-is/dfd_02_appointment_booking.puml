@@ -1,0 +1,39 @@
+@startuml DFD_02_AppointmentBooking_AsIs
+title DFD 02 — Запись к специалисту (As-Is)
+
+skinparam rectangle {
+  BackgroundColor #F5F5F5
+  BorderColor #333333
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Пациент" as Patient
+actor "Администратор\nресепшена" as Admin
+actor "Врач" as Doctor
+
+rectangle "P1\nЗапись на приём\n(устно/телефон)" as P1
+rectangle "P2\nВнесение в журнал\nExcel" as P2
+rectangle "P3\nПросмотр журнала\nврачом" as P3
+
+database "Journal-Doctor-FIO.xlsx\n(общий диск, папка Journals)" as DS1
+
+Patient --> P1 : Запрос на запись\n(ФИО, желаемое время)
+P1 --> P2 : Данные записи
+P2 --> DS1 : Строка журнала\n(ФИО пациента, время)
+DS1 --> P3 : Чтение журнала
+P3 --> Doctor : Информация о\nзаписях на день
+Admin --> P1 : Ведёт запись
+Admin --> P2 : Заполняет журнал
+
+note right of DS1
+  Один файл на каждого врача
+  Нет версионирования
+  Нет разграничения:
+  любой сотрудник с доступом
+  к папке видит все журналы
+end note
+
+@enduml

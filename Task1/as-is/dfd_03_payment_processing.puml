@@ -1,0 +1,47 @@
+@startuml DFD_03_PaymentProcessing_AsIs
+title DFD 03 — Приём оплаты (As-Is)
+
+skinparam rectangle {
+  BackgroundColor #F5F5F5
+  BorderColor #333333
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Пациент" as Patient
+actor "Кассир" as Cashier
+actor "Бухгалтер" as Accountant
+
+rectangle "P1\nПриём оплаты\n(наличные/карта)" as P1
+rectangle "P2\nВнесение в Excel\n(двойной учёт)" as P2
+rectangle "P3\nПроцессинг\nв 1С" as P3
+
+database "Excel кассира\n(локальный/сетевой)" as DS1
+database "1С:Бухгалтерия\n(файловый режим)" as DS2
+rectangle "ККМ" as KKM
+
+Patient --> P1 : Оплата услуги
+P1 --> KKM : Фискальный чек
+KKM --> P3 : TCP/IP + OLE
+P1 --> P2 : Сумма, пациент,\nуслуга
+P2 --> DS1 : Запись в Excel\n(дубль)
+P3 --> DS2 : Проводка\nв 1С
+Accountant --> DS2 : Процессинг\nплатежей
+Accountant --> DS1 : Сверка\n(ручная)
+
+note right of DS1
+  Двойной учёт:
+  данные дублируются
+  в Excel и 1С
+  Excel не защищён
+end note
+
+note right of KKM
+  Передача через OLE
+  без дополнительного
+  шифрования канала
+end note
+
+@enduml
