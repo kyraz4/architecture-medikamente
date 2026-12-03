@@ -1,0 +1,68 @@
+@startuml DFD_04_LabIntegration_ToBe
+title DFD 04 — Интеграция с лабораторией (To-Be, с мерами защиты)
+
+skinparam rectangle {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Сотрудник\nлаборатории" as LabStaff
+actor "Администратор\nресепшена" as Admin
+actor "Врач" as Doctor
+actor "Пациент\n(мобильное приложение)" as Patient
+
+rectangle "P1\nПриём реестра\nпо API" as P1
+rectangle "P2\nВалидация\nи тегирование" as P2
+rectangle "P3\nСохранение\nрезультатов" as P3
+rectangle "P4\nВыдача результата\n(ABAC)" as P4
+rectangle "API-шлюз\n(TLS, OAuth2, rate-limit)" as GW
+rectangle "Сервис тегирования\n(medical:sensitive)" as TAG
+
+database "PostgreSQL\n(LabResults, AES-256)" as DS1
+database "Хранилище сканов\n(AES-256)" as DS2
+database "Журнал аудита\n(append-only)" as AUDIT
+
+LabStaff --> GW : **API-контракт**\n(без прямого доступа к БД)
+GW --> P1 : Валидированный\nзапрос
+P1 --> P2 : Данные анализов
+P2 --> TAG : Тег medical:sensitive
+P2 --> P3 : Данные + тег
+P3 --> DS1 : AES-256, RBAC
+P3 --> DS2 : AES-256 at-rest
+P3 --> AUDIT : Лог приёма
+DS1 --> P4 : Чтение с ABAC
+P4 --> Doctor : Результаты\nсвоего пациента
+P4 --> Patient : **Только свои**\nрезультаты (ABAC:\npatient_id = current_user)
+Admin --> P4 : Сверка\n(аудит)
+
+note right of GW
+  **API-контракты** скрывают
+  конфиденциальные категории
+  **OAuth2** + scopes
+  **TLS** для всех вызовов
+  **Rate-limit** против
+  mass-assignment / IDOR
+end note
+
+note right of P4
+  **ABAC**: patient_id =
+  current_user
+  Один пациент **не может**
+  увидеть данные другого
+  (защита от IDOR)
+end note
+
+note right of DS1
+  **Шифрование**: AES-256
+  **Тегирование**:
+  medical:sensitive
+  **Data Lineage**: результат →
+  пациент → врач → заказ
+  **Аудит**: все чтения
+end note
+
+@enduml

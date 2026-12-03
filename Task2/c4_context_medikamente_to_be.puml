@@ -1,0 +1,99 @@
+@startuml
+!theme plain
+skinparam componentStyle rectangle
+skinparam rectangle {
+    BackgroundColor #F5F5F5
+    BorderColor #333333
+}
+skinparam package {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontColor #2E7D32
+}
+skinparam database {
+    BackgroundColor #1061B0
+    BorderColor #0D5091
+    FontColor #ffffff
+}
+skinparam cloud {
+    BackgroundColor #999999
+    BorderColor #666666
+    FontColor #ffffff
+}
+
+title Контекстная диаграмма — «Медикаменте» (Целевое состояние с Privacy by Design)
+
+' --- АКТОРЫ (Люди) ---
+actor "Пациент" as patient
+actor "Врач" as doctor
+actor "Сотрудник\nресепшена" as reception
+actor "Кассир" as cashier
+actor "Бухгалтер" as accountant
+actor "Кладовщик" as warehouse
+actor "Бизнес-аналитик /\nML-инженер" as data_analyst
+actor "Специалист по ИБ /\nDPO" as security_officer
+
+' --- ВНЕШНИЕ СИСТЕМЫ ---
+cloud "Лаборатория\n(API)" as lab_system
+cloud "ККМ\n(Фискальный\nрегистратор)" as kkm
+cloud "Exchange /\nSMTP" as exchange
+cloud "1С:Бухгалтерия /\n1С:Торговля и склад" as 1c_systems
+
+' --- ЯДРО СИСТЕМЫ ---
+package "«Медикаменте»: Единая платформа (To-Be)" {
+    rectangle "Портал пациента /\nМобильное приложение\n[HTTPS, ABAC]" as portal_patient
+    rectangle "Портал сотрудника\n(Ресепшен)" as portal_employee
+
+    rectangle "Privacy-Enhancing\nAPI Gateway\n[OAuth2, TLS, Masking]" as gateway
+    rectangle "Сервис согласий\nи прав субъектов\n[Consent]" as consent_service
+    rectangle "Data Governance &\nTagging Service\n[PII, Medical]" as tagging_service
+
+    database "Операционная БД\n(PostgreSQL, TDE)\n[RBAC/ABAC, Audit]" as operational_db
+
+    package "Privacy-Preserving Analytics Layer" {
+        rectangle "Anonymization Engine\n[Hash, k-anonymity]" as anonymizer
+        database "Data Lake (BI/ML)\n[Anonymized]" as data_lake
+        rectangle "Analytics Query Service\n[No PII]" as analytics_api
+    }
+
+    database "Централизованный Аудит\nи Мониторинг (SIEM)" as audit_log
+}
+
+' --- СВЯЗИ ---
+patient --> portal_patient : HTTPS
+reception --> portal_employee : HTTPS
+doctor --> portal_employee : HTTPS
+
+' Связи для бэк-офиса
+cashier --> gateway : Прием оплаты (HTTPS)
+accountant --> 1c_systems : Финансовый учет
+warehouse --> 1c_systems : Учет ТМЦ
+
+portal_patient --> gateway : HTTPS/JSON
+portal_employee --> gateway : HTTPS/JSON
+
+gateway --> tagging_service : gRPC (теги)
+gateway --> operational_db : SQL (с маскированием)
+gateway --> consent_service : gRPC (проверка)
+
+' Связь с 1С и ККМ
+gateway --> 1c_systems : Интеграция (REST/OLE)
+gateway --> kkm : TLS
+
+operational_db --> audit_log : Syslog/HTTP
+tagging_service --> operational_db : SQL (метаданные)
+
+operational_db --> anonymizer : ETL
+anonymizer --> data_lake : Object Storage
+analytics_api --> data_lake : SQL
+data_analyst --> analytics_api : HTTPS/JDBC
+
+consent_service --> operational_db : gRPC/SQL (удаление)
+
+lab_system --> gateway : HTTPS/REST
+gateway --> exchange : SMTP/TLS
+
+security_officer --> audit_log : Dashboard/API
+
+
+@enduml
