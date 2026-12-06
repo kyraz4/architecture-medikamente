@@ -32,4 +32,6 @@ Sprint 10
 
 # Task 4
 
+[Отчет](./Task4/migration_bottlenecks_report.md)
+
 [Диаграмма Исикавы](./Task4/ishikawa.png)
