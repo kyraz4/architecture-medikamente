@@ -1,0 +1,61 @@
+@startuml DFD_03_PaymentProcessing_ToBe
+title DFD 03 — Приём оплаты (To-Be, с мерами защиты)
+
+skinparam rectangle {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Пациент" as Patient
+actor "Кассир" as Cashier
+actor "Бухгалтер" as Accountant
+
+rectangle "P1\nПриём оплаты\n(наличные/карта)" as P1
+rectangle "P2\nФискализация\n(ККМ)" as P2
+rectangle "P3\nЗапись платежа\n(единый источник)" as P3
+rectangle "P4\nПроцессинг\nв 1С" as P4
+rectangle "API-шлюз\n(TLS, маскирование)" as GW
+
+database "PostgreSQL\n(Payments, AES-256)" as DS1
+database "1С:Бухгалтерия\n(клиент-сервер, TDE)" as DS2
+database "Журнал аудита\n(append-only)" as AUDIT
+
+Patient --> P1 : Оплата услуги
+P1 --> P2 : Сумма, услуга
+P2 --> GW : **TLS** (вместо\nголого TCP/IP+OLE)
+GW --> P3 : Данные платежа\n(маскирование PII)
+P3 --> DS1 : AES-256
+P3 --> AUDIT : Лог платежа
+DS1 --> P4 : Проводка
+P4 --> DS2 : **TDE** + аудит\nна уровне записей
+Accountant --> P4 : Процессинг
+Accountant --> DS1 : Сверка\n(автоматическая,\nне ручная)
+
+note right of GW
+  **Шифрование канала**: TLS 1.2+
+  **Маскирование**: PII
+  не передаётся в открытом
+  виде в 1С-компоненту
+end note
+
+note right of DS1
+  **Единый источник истины**
+  (Excel-дубль исключён)
+  **Data Lineage**: платёж →
+  пациент → услуга → чек ККМ
+  **Аудит**: все операции
+end note
+
+note right of DS2
+  Переход с файлового
+  на клиент-серверный режим
+  **Шифрование**: TDE
+  **Аудит**: журнал действий
+  пользователей 1С
+end note
+
+@enduml

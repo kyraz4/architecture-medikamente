@@ -1,0 +1,61 @@
+@startuml DFD_05_Backoffice_1C_ToBe
+title DFD 05 — Бэк-офис: 1С и ТМЦ (To-Be, с мерами защиты)
+
+skinparam rectangle {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Бухгалтер" as Accountant
+actor "Кладовщик" as Warehouse
+actor "IT-администратор" as IT
+
+rectangle "P1\nУчёт платежей\nи зарплаты" as P1
+rectangle "P2\nУчёт ТМЦ" as P2
+rectangle "P3\nОбмен данными\n(защищённый)" as P3
+
+database "1С:Бухгалтерия\n(клиент-сервер, TDE)" as DS1
+database "1С:Торговля и склад\n(клиент-сервер, TDE)" as DS2
+database "Журнал аудита\n(append-only)" as AUDIT
+rectangle "SIEM / мониторинг\nалертинг" as SIEM
+
+Accountant --> P1
+P1 --> DS1 : Проводки,\nкадры, налоги
+P1 --> AUDIT : Лог действий
+Warehouse --> P2
+P2 --> DS2 : Приход/расход\nТМЦ
+P2 --> AUDIT : Лог действий
+DS1 <--> P3 : **TLS** + сервисная\nучётная запись
+P3 <--> DS2 : Внутриплатформенный\nобмен (защищённый)
+AUDIT --> SIEM : Нетипичные\nдействия → алерт
+IT --> SIEM : Мониторинг
+
+note right of DS1
+  Переход с файлового
+  на **клиент-серверный** режим
+  **TDE**: шифрование БД
+  **Аудит**: журнал действий
+  пользователей на уровне
+  записей
+end note
+
+note right of DS2
+  **TDE** + RBAC
+  Интеграция с Бухгалтерией
+  через защищённый канал
+  (TLS), не голый OLE
+end note
+
+note right of SIEM
+  **Мониторинг и алертинг**:
+  нетипичные действия
+  (mass export, доступ
+  вне рабочих часов)
+  → оповещение команде
+end note
+
+@enduml

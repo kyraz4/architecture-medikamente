@@ -1,0 +1,46 @@
+@startuml DFD_04_LabIntegration_AsIs
+title DFD 04 — Интеграция с лабораторией (As-Is)
+
+skinparam rectangle {
+  BackgroundColor #F5F5F5
+  BorderColor #333333
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Сотрудник\nлаборатории" as LabStaff
+actor "Администратор\nресепшена" as Admin
+actor "Врач" as Doctor
+
+rectangle "P1\nПередача реестра\nанализов" as P1
+rectangle "P2\nСохранение\nв папку" as P2
+rectangle "P3\nПросмотр\nрезультатов" as P3
+
+database "Laboratory Registry\n(RegistryByDate.xlsx)" as DS1
+database "Data file\n(сканы анализов)" as DS2
+
+LabStaff --> P1 : Реестр анализов\n(Excel/бумага)
+P1 --> P2 : Файл реестра
+P2 --> DS1 : Сохранение\n(без шифрования)
+P2 --> DS2 : Сканы\nрезультатов
+DS1 --> P3 : Чтение реестра
+P3 --> Doctor : Результаты\nпациента
+Admin --> P3 : Сверка\n(вручную)
+
+note right of DS1
+  Реестр содержит
+  ФИО + результаты
+  анализов (мед. данные)
+  Нет API, нет контроля
+  целостности
+end note
+
+note right of DS2
+  Сканы могут содержать
+  особые категории ПДн
+  Доступ через AD
+end note
+
+@enduml

@@ -1,0 +1,59 @@
+@startuml DFD_01_PatientRegistration_ToBe
+title DFD 01 — Регистрация пациента (To-Be, с мерами защиты)
+
+skinparam rectangle {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Пациент" as Patient
+actor "Администратор\nресепшена" as Admin
+
+rectangle "P1\nСбор ПДн\n(Data Minimization)" as P1
+rectangle "P2\nВалидация\nи тегирование" as P2
+rectangle "P3\nШифрование\nи запись" as P3
+rectangle "Сервис тегирования\n(pii:basic / pii:extended)" as TAG
+
+database "PostgreSQL\n(Patients, AES-256)" as DS1
+database "Хранилище сканов\n(AES-256 at-rest)" as DS2
+database "Журнал аудита\n(append-only)" as AUDIT
+
+Patient --> P1 : Только необходимые\nполя (ФИО, ДР, телефон;\nemail — опционально)
+P1 --> P2 : Данные
+P2 --> TAG : Назначение тегов\nпо полям
+P2 --> P3 : Данные + теги
+P3 --> DS1 : AES-256, RBAC:\nadmin role only
+P3 --> DS2 : AES-256 at-rest,\nRBAC + ABAC
+P3 --> AUDIT : Лог: кто, что,\nкогда записал
+Admin --> P1 : Действие\nлогируется
+
+note right of P1
+  **Privacy by Design**:
+  Адрес прописки и место
+  работы собираются только
+  при необходимости договора
+  (Data Minimization)
+end note
+
+note right of DS1
+  **Шифрование**: AES-256
+  **RBAC**: доступ по роли
+  **Аудит**: SELECT/UPDATE
+  логируются
+  **Data Lineage**: связь
+  с пациентом через ID
+end note
+
+note right of TAG
+  Теги: pii:basic,
+  pii:extended (если собран адрес)
+  Автоматически применяются
+  политики маскирования
+  в API и отчётах
+end note
+
+@enduml

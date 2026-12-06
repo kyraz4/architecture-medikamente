@@ -1,0 +1,44 @@
+@startuml DFD_01_PatientRegistration_AsIs
+title DFD 01 — Регистрация пациента (As-Is)
+
+skinparam rectangle {
+  BackgroundColor #F5F5F5
+  BorderColor #333333
+}
+skinparam database {
+  BackgroundColor #FFF2CC
+  BorderColor #B8860B
+}
+
+actor "Пациент" as Patient
+actor "Администратор\nресепшена" as Admin
+
+rectangle "P1\nСбор ПДн\n(бумага/устно)" as P1
+rectangle "P2\nВнесение в Excel\n(ручной ввод)" as P2
+rectangle "P3\nСканирование\nдокументов" as P3
+
+database "Patients.xlsx\n(общий диск)" as DS1
+database "Сканы договоров\n(PDF/JPG)" as DS2
+database "Data file\n(сканы, любые форматы)" as DS3
+
+Patient --> P1 : ФИО, дата рождения,\nтелефон, email,\nадрес, место работы
+P1 --> P2 : Данные на бумаге\nили устно
+P2 --> DS1 : Запись строки\n(без аудита)
+P1 --> P3 : Пациент передаёт\nдокументы
+P3 --> DS2 : Сохранение скана\n(без шифрования)
+P3 --> DS3 : Сохранение файлов\nпациента
+Admin --> P2 : Управляет\nпроцессом
+
+note right of DS1
+  Нет шифрования
+  Нет RBAC на уровне данных
+  Нет аудита доступа
+end note
+
+note right of DS2
+  Сканы содержат PII
+  и медицинские данные
+  Доступ — только через AD
+end note
+
+@enduml
